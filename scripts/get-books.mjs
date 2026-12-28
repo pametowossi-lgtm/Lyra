@@ -230,3 +230,130 @@ for (const { id, title, chapters } of books) {
 
   console.log(`\n${report.join("\n")}`);
 }
+
+// ===== Livres lot 2 =====
+{
+  const { readFile } = await import("node:fs/promises");
+  const raw = (repo, commit, id) => `https://raw.githubusercontent.com/GITenberg/${repo}_${id}/${commit}/${id}-8.txt`;
+  const pg = (id) => `https://www.gutenberg.org/ebooks/${id}.txt.utf-8`;
+
+  const clean = (s) => s.replace(/\[(Illustration|Note)[^\]]*\]/g, "").replace(/\[\d+\]/g, "").replace(/_/g, "").replace(/--/g, "— ");
+  const prose = (lines) =>
+    clean(lines.join("\n"))
+      .split(/\n\s*\n/)
+      .flatMap((b) => {
+        const l = b.split("\n").filter((x) => x.trim());
+        if (l.length > 1 && l.every((x) => /^\s/.test(x))) return l.map((x) => x.trim());
+        const p = l.join(" ").replace(/\s+/g, " ").trim();
+        return /^[*\s.]*\*[*\s.]*$/.test(p) ? ["⁂"] : [p];
+      })
+      .filter(Boolean)
+      .join("\n")
+      .replace(/^⁂\n|\n⁂$/g, "");
+  const count = (l) => l.join(" ").split(/\s+/).filter(Boolean).length;
+
+  // Chapitres en chiffres romains ; les entrées de table des matières (sans texte) sont écartées
+  const ROMAN = /^\s*[IVXL]+\.?\s*$/;
+  const END = /^\s*(\[1\] .*|FIN\.?|NOTES?|TABLE.*|APPENDICE.*|VARIANTES.*)\s*$/;
+  const chaptered = (expected) => (l) => {
+    const heads = l.map((x, i) => (ROMAN.test(x) ? i : -1)).filter((i) => i >= 0);
+    const parts = heads
+      .map((a, n) => {
+        let body = l.slice(a + 1, heads[n + 1] ?? l.length);
+        const stop = body.findIndex((x, i) => END.test(x) && count(body.slice(0, i)) > 300);
+        if (stop >= 0) body = body.slice(0, stop);
+        return body;
+      })
+      .filter((body) => count(body) > 50);
+    if (!expected(parts.length)) throw new Error(`${parts.length} chapitres trouvés, découpage refusé`);
+    return parts.map((body, n) => [`Chapitre ${n + 1}`, body]);
+  };
+  const scarab = (l) => {
+    const a = l.findIndex((x) => x.trim() === "LE SCARABÉE D'OR");
+    const b = l.findIndex((x, i) => i > a && x.trim() === "LE CANARD AU BALLON");
+    if (a < 0 || b < 0) throw new Error("nouvelle introuvable");
+    return [["Le Scarabée d'or", l.slice(a + 1, b)]];
+  };
+
+  const book = (id, title, author, url, cut, min, categories, excerpt, coverGradient) => ({
+    url, cut, min,
+    meta: { id, title, author, categories, editorialRows: ["Nouveautés", "Recommandés pour vous"], excerpt, coverGradient },
+  });
+  const verne = "Jules Verne";
+  const EXTRA = [
+    book("aiguille", "L'Aiguille creuse", "Maurice Leblanc", null, null, 0, [], "", []),
+    book("chambre-jaune", "Le Mystère de la chambre jaune", "Gaston Leroux",
+      raw("Le-myst-re-de-la-chambre-jaune", "7396fd2461ef7201d16d96921132272a95ad32dd", 13765), chaptered((n) => n === 29), 60000,
+      ["Polar & Thriller", "Classiques"], "Une agression dans une chambre fermée de l'intérieur : Rouletabille mène l'enquête.", ["#8a7a1f", "#231e08"]),
+    book("fantome", "Le Fantôme de l'Opéra", "Gaston Leroux", pg(62215), chaptered((n) => n >= 25 && n <= 30), 70000,
+      ["Classiques", "Roman"], "Sous les ors de l'Opéra de Paris, une voix réclame son dû.", ["#5a1f2e", "#160609"]),
+    book("colomba", "Colomba", "Prosper Mérimée",
+      raw("Colomba", "2e4fd17023908017c2859583bae8150f9b60fd6c", 16239), chaptered((n) => n === 21), 30000,
+      ["Classiques", "Roman"], "En Corse, une sœur pousse son frère à venger leur père.", ["#7a4a2a", "#20130a"]),
+    book("bel-ami", "Bel-Ami", "Guy de Maupassant", pg(57430), chaptered((n) => n === 18), 90000,
+      ["Classiques", "Roman"], "L'ascension sans scrupules de Georges Duroy dans le Paris de la presse.", ["#2f5a46", "#0b1a13"]),
+    book("pierre-et-jean", "Pierre et Jean", "Guy de Maupassant",
+      raw("Pierre-et-Jean", "1279db914308b051931c7a325ef6c6c3ba5c5232", 11131), chaptered((n) => n === 9), 35000,
+      ["Classiques", "Roman"], "Un héritage inattendu sème le doute entre deux frères.", ["#2d5570", "#0a1821"]),
+    book("tour-du-monde", "Le Tour du monde en quatre-vingts jours", verne,
+      raw("Le-tour-du-monde-en-quatre-vingts-jours", "28573e09606c48b809d9e50c66c619822fefe0ea", 800), chaptered((n) => n === 37), 60000,
+      ["Classiques", "Roman"], "Phileas Fogg parie sa fortune qu'il bouclera le globe en quatre-vingts jours.", ["#2a6a7a", "#081d22"]),
+    book("centre-terre", "Voyage au centre de la Terre", verne,
+      raw("Voyage-au-Centre-de-la-Terre", "d1e9a0a0f5f9163c4b1782f3b1e07fb3f423d2e2", 4791), chaptered((n) => n === 45), 60000,
+      ["Classiques", "SF"], "Un parchemin runique entraîne un professeur et son neveu sous un volcan d'Islande.", ["#8a3f1f", "#240f06"]),
+    book("therese-raquin", "Thérèse Raquin", "Émile Zola",
+      raw("Th-r-se-Raquin", "2b8866600680573f4e5c9ee27ab3b5cfdb5e3126", 7461), chaptered((n) => n === 32), 55000,
+      ["Classiques", "Roman"], "Une passion clandestine mène au crime, puis au remords.", ["#4a3550", "#130d15"]),
+    book("scarabee", "Le Scarabée d'or", "Edgar Allan Poe (trad. Baudelaire)",
+      raw("Histoires-extraordinaires", "f09178b098af708ee05c3bb996f74e2fccf0852a", 20761), scarab, 10000,
+      ["Classiques", "Lectures courtes"], "Un insecte étrange, un message chiffré et la piste d'un trésor.", ["#8a6d12", "#1f1803"]),
+  ];
+
+  const added = [];
+  const report = [];
+  for (const { url, cut, min, meta } of EXTRA) {
+    const { id, title, author } = meta;
+    const file = `public/books/${id}.json`;
+    try {
+      if (!url) throw new Error("aucune source en français trouvée");
+      const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const charset = url.endsWith("-8.txt") ? "windows-1252" : "utf-8";
+      let l = new TextDecoder(charset).decode(await res.arrayBuffer()).replace(/\r/g, "").split("\n");
+      const first = l.findIndex((x) => x.startsWith("*** START"));
+      const last = l.findIndex((x) => x.startsWith("*** END"));
+      if (first < 0 || last < 0) throw new Error("ce n'est pas un texte Gutenberg");
+      l = l.slice(first + 1, last);
+      // Ancienne mention de fin laissée dans certains fichiers avant *** END
+      const tail = l.findIndex((x) => x.startsWith("End of Project Gutenberg") || x.startsWith("End of the Project Gutenberg"));
+      if (tail >= 0) l = l.slice(0, tail);
+      const chapters = cut(l).map(([name, body], n) => ({ id: `${id}-${n + 1}`, title: name, content: prose(body) }));
+      const words = chapters.reduce((s, c) => s + c.content.split(/\s+/).length, 0);
+      if (words < min || chapters.some((c) => !c.content)) throw new Error(`texte incomplet (${words} mots)`);
+      await writeFile(file, JSON.stringify({ id, title, author, chapters }, null, 2));
+      report.push(`OK     ${title} (${chapters.length} chap., ${words} mots)`);
+      added.push(meta);
+    } catch (error) {
+      const kept = await readFile(file).then(() => true, () => false);
+      if (kept) added.push(meta);
+      report.push(`Échec  ${title} : ${error.message}${kept ? " (version déjà présente conservée)" : ""}`);
+    }
+  }
+
+  // Métadonnées : seuls les livres présents sur le disque
+  const CATALOG = "src/data/classics.ts";
+  const MARK = "// ===== Livres lot 2 =====";
+  const base = (await readFile(CATALOG, "utf8")).split(MARK)[0].trimEnd();
+  const entries = added
+    .map(({ id, ...m }) => {
+      const fields = Object.entries({ id, ...m, contentUrl: `/books/${id}.json` })
+        .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+        .join(", ");
+      return `  { ...classic, ${fields} },`;
+    })
+    .join("\n");
+  const block = added.length ? `\n\n${MARK}\nclassics.push(\n${entries}\n);` : "";
+  await writeFile(CATALOG, `${base}${block}\n`);
+
+  console.log(`\n${report.join("\n")}`);
+}

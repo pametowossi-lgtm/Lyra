@@ -12,10 +12,14 @@ const lora = Lora({
   variable: "--font-lora",
   subsets: ["latin"],
 });
-
 export const metadata: Metadata = {
   title: "Lyra",
   description: "Votre bibliothèque de livres, même hors ligne",
+  icons: {
+    icon: "/icons/icon-192.png",
+    shortcut: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 // Applique le thème enregistré avant le premier affichage (évite le flash)

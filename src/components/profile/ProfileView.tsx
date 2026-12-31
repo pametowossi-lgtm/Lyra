@@ -4,6 +4,7 @@ import { FavoritesSection } from "@/components/profile/FavoritesSection";
 import { NotesSection } from "@/components/profile/NotesSection";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { StatsGrid } from "@/components/profile/StatsGrid";
+import { StorageSection } from "@/components/profile/StorageSection";
 import { allBooks } from "@/lib/catalog";
 import { progressOf, useLibrary } from "@/lib/library";
 import { useMedia } from "@/lib/media";
@@ -44,6 +45,7 @@ export function ProfileView() {
       />
       <FavoritesSection books={favoriteBooks} />
       <NotesSection notes={notes} books={books} />
+      <StorageSection />
     </div>
   );
 }

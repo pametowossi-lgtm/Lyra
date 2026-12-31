@@ -5,7 +5,6 @@ import { coverFor } from "@/lib/covers";
 import type { Book } from "@/types/book";
 
 export function BookCover({ book }: { book: Book }) {
-  const [from, to] = book.coverGradient;
   const source = coverFor(book);
   const [broken, setBroken] = useState<string | null>(null);
   const showImage = Boolean(source) && broken !== source;
@@ -14,7 +13,7 @@ export function BookCover({ book }: { book: Book }) {
     <div
       aria-hidden
       className="relative flex aspect-[2/3] w-full flex-col justify-end overflow-hidden rounded-lg text-left text-white shadow-lg ring-1 ring-line"
-      style={{ background: `linear-gradient(155deg, ${from}, ${to})` }}
+      style={{ background: "linear-gradient(155deg, #8A2BE2, #3E1A47)" }}
     >
       {/* Couverture générée : toujours dessous, elle sert aussi de secours */}
       <span className="absolute -top-8 -right-8 size-28 rounded-full border-[14px] border-white/10" />

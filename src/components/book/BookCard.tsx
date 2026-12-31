@@ -30,12 +30,15 @@ export function BookCard({
           <BookCover book={book} />
         </div>
       </button>
-      <div className="mt-2 flex items-start gap-1">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{book.title}</p>
+      {/* Colonne fixe pour l'icône : le titre ne peut jamais passer dessous */}
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_2rem] items-start gap-2">
+        <div className="min-h-14 min-w-0">
+          <p title={book.title} className="line-clamp-2 text-sm leading-5 font-semibold break-words">{book.title}</p>
           <p className="truncate text-xs text-muted">{book.author}</p>
         </div>
-        <DownloadButton book={book} compact />
+        <div className="flex justify-end">
+          <DownloadButton book={book} compact />
+        </div>
       </div>
       <div
         role="progressbar"

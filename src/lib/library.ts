@@ -69,7 +69,7 @@ export function useLibrary() {
 }
 
 export function progressOf(library: LibraryState, book: Book) {
-  return library.progress[book.id]?.percent ?? book.progress;
+  return library.progress[book.id]?.percent ?? 0;
 }
 
 function errorMessage(error: unknown) {

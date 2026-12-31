@@ -79,7 +79,7 @@ function Reader({ book, saved }: { book: Book; saved?: ProgressRecord }) {
 
   // Point de reprise, calculé une seule fois à l'ouverture
   const [start] = useState(() => {
-    const percent = saved?.percent ?? book.progress;
+    const percent = saved?.percent ?? 0;
     if (percent >= 1) return { index: 0, fraction: 0, finished: true };
     const index = Math.min(count - 1, saved?.chapterIndex ?? Math.floor(percent * count));
     const fraction = Math.min(1, Math.max(0, (percent * count - index) / 0.99));

@@ -1,57 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Download } from "lucide-react";
+import { useState } from "react";
 import { BookCard } from "@/components/book/BookCard";
 import { BookSheet } from "@/components/book/BookSheet";
-import { ImportButton } from "@/components/library/ImportButton";
-import { books } from "@/data/books";
+import { NoDownloads, WelcomeCard } from "@/components/library/EmptyStates";
+import { allBooks } from "@/lib/catalog";
 import { progressOf, useLibrary } from "@/lib/library";
 import type { Book } from "@/types/book";
 
 const FILTERS = ["Tous", "En cours", "Téléchargés hors ligne"] as const;
+const SUGGESTIONS = ["parure", "horla", "lupin"];
 
-function formatSize(bytes: number) {
-  const units = ["o", "Ko", "Mo", "Go"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${units[unit]}`;
+function BookGrid({ books, onSelect }: { books: Book[]; onSelect: (book: Book) => void }) {
+  return (
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+      {books.map((book) => (
+        <li key={book.id} className="min-w-0">
+          <BookCard book={book} onSelect={onSelect} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function LibraryView() {
   const library = useLibrary();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Tous");
   const [opened, setOpened] = useState<Book | null>(null);
-  const [appUsage, setAppUsage] = useState<number | null>(null);
-
-  const downloads = Object.values(library.downloads);
-  const booksSize = downloads.reduce((total, item) => total + item.sizeBytes, 0);
-
-  useEffect(() => {
-    void navigator.storage?.estimate?.().then(({ usage }) => setAppUsage(usage ?? null));
-  }, [library.downloads]);
-
-  // La copie téléchargée est prioritaire sur le catalogue
-  const all = new Map(books.map((book) => [book.id, book]));
-  downloads.forEach((item) => all.set(item.id, item.book));
-
-  const inProgress = (book: Book) => {
-    const percent = progressOf(library, book);
-    return percent > 0 && percent < 1;
-  };
-  const isMine = (book: Book) =>
-    Boolean(library.downloads[book.id]) || progressOf(library, book) > 0;
-
-  const list = [...all.values()].filter((book) => {
-    if (filter === "En cours") return inProgress(book);
-    if (filter === "Téléchargés hors ligne") return Boolean(library.downloads[book.id]);
-    return isMine(book);
-  });
 
   if (!library.ready) return <p className="text-muted">Chargement…</p>;
+
+  const downloads = Object.values(library.downloads);
+  // La copie téléchargée est prioritaire sur le catalogue
+  const all = new Map(allBooks(library.downloads).map((book) => [book.id, book]));
+  downloads.forEach((item) => all.set(item.id, item.book));
+  const catalog = [...all.values()];
+
+  // "Tous" : vos livres d'abord, puis les vrais textes, puis les démonstrations
+  const rank = (book: Book) =>
+    library.downloads[book.id] || library.progress[book.id] ? 0 : book.isRealContent ? 1 : 2;
+  const list = catalog
+    .filter((book) => {
+      const percent = progressOf(library, book);
+      if (filter === "En cours") return percent > 0 && percent < 1;
+      if (filter === "Téléchargés hors ligne") return Boolean(library.downloads[book.id]);
+      return true;
+    })
+    .sort((a, b) => rank(a) - rank(b));
+
+  const noHistory = Object.keys(library.progress).length === 0;
+  const starters = catalog
+    .filter((book) => book.isRealContent && book.categories.includes("Lectures courtes"))
+    .slice(0, 4);
+  const suggestions = SUGGESTIONS.flatMap((id) => all.get(id) ?? []);
 
   return (
     <>
@@ -60,17 +62,12 @@ export function LibraryView() {
           Le stockage de ce navigateur est inaccessible (navigation privée ?).
         </p>
       )}
-      <ImportButton />
-      <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="font-semibold">
-          {downloads.length} livre{downloads.length > 1 ? "s" : ""} hors ligne · {formatSize(booksSize)}
-        </p>
-        {appUsage !== null && (
-          <p className="text-sm text-muted">Stockage total de l&apos;application (estimation) : {formatSize(appUsage)}</p>
-        )}
-      </div>
+      <p className="flex items-center gap-2 text-sm text-muted">
+        <Download className="size-4 shrink-0 text-accent" />
+        {downloads.length} hors ligne · Touchez ↓ sur un livre pour lire sans réseau
+      </p>
 
-      <div className="flex flex-wrap gap-2 py-5">
+      <div className="flex flex-wrap gap-2 py-4">
         {FILTERS.map((item) => (
           <button
             key={item}
@@ -86,16 +83,21 @@ export function LibraryView() {
         ))}
       </div>
 
-      {list.length === 0 ? (
-        <p className="text-muted">Aucun livre ici pour le moment.</p>
+      {filter === "Tous" && noHistory && starters.length > 0 && (
+        <section className="pb-8">
+          <h2 className="text-lg font-semibold">Pour commencer</h2>
+          <p className="pb-3 text-sm text-muted">Des formats courts, à lire en une pause.</p>
+          <BookGrid books={starters} onSelect={setOpened} />
+        </section>
+      )}
+      {filter === "Tous" && noHistory && <h2 className="pb-3 text-lg font-semibold">Tous les livres</h2>}
+
+      {list.length > 0 ? (
+        <BookGrid books={list} onSelect={setOpened} />
+      ) : filter === "En cours" ? (
+        <WelcomeCard suggestions={suggestions} />
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
-          {list.map((book) => (
-            <li key={book.id} className="min-w-0">
-              <BookCard book={book} onSelect={setOpened} />
-            </li>
-          ))}
-        </ul>
+        <NoDownloads onShowAll={() => setFilter("Tous")} />
       )}
       <BookSheet book={opened} onClose={() => setOpened(null)} />
     </>
